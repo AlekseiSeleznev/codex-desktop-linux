@@ -122,3 +122,20 @@ test("findCodexRequestWebviewAsset resolves the rspack request module, export an
     assert.equal(findCodexRequestWebviewAsset(assets).moduleId, "M8aW");
   });
 });
+
+test("findCodexRequestWebviewAsset supports function factories and direct exports", () => {
+  const { findCodexRequestWebviewAsset } = require("./assets.js");
+  const directRequest = CODEX_REQUEST_MODULE
+    .replace('vF:()=>"vscode",Xb:()=>s,IF:()=>a', 'vF:"vscode",Xb:s,IF:a')
+    .replace("n.d(t,{", "n.d(t,{},{");
+  const parenthesized = directRequest.replace("M8aW(e,t,n){", "M8aW:(function(e,t,n){") + ")";
+  const bare = directRequest.replace("M8aW(e,t,n){", "M8aW:function(e,t,n){");
+  for (const requestModule of [parenthesized, bare]) {
+    const chunk = rspackChunk(8123, "Ab12:(function(e){e.exports=1})", requestModule);
+    withAssets({ "entry.js": chunk }, ({ root }) => {
+      assert.deepEqual(findCodexRequestWebviewAsset(path.join(root, "webview", "assets")), {
+        assetName: "entry.js", chunkId: 8123, moduleId: "M8aW", exportName: "Xb",
+      });
+    });
+  }
+});

@@ -213,7 +213,10 @@ function findCodexRequestExportName(source) {
   const ID = "[A-Za-z_$][\\w$]*";
   const modulesStart = source.indexOf("__webpack_modules__={");
   if (modulesStart < 0) return null;
-  const header = new RegExp(`^,?("[^"]+"|${ID}|\\d+)\\(((?:${ID}(?:,${ID}){0,2})?)\\)\\{`, "u");
+  const header = new RegExp(
+    `^,?("[^"]+"|${ID}|\\d+)(?:(:\\(|:)function\\(|\\()((?:${ID}(?:,${ID}){0,2})?)\\)\\{`,
+    "u",
+  );
   const escape = (value) => value.replace(/\$/g, "\\$");
   const matches = [];
   let index = modulesStart + "__webpack_modules__={".length;
@@ -224,8 +227,12 @@ function findCodexRequestExportName(source) {
     const close = findMatchingBrace(source, open);
     if (close < 0) break;
     index = close + 1;
+    if (moduleHeader[2] === ":(") {
+      if (source[index] !== ")") return null;
+      index++;
+    }
     const body = source.slice(open, close + 1);
-    const [, exportsParam, requireParam] = moduleHeader[2].split(",");
+    const [, exportsParam, requireParam] = moduleHeader[3].split(",");
     if (requireParam == null || !body.includes("vscode://codex/${")) continue;
     const raw = [...body.matchAll(new RegExp(
       `async function (${ID})\\(${ID}(?:,${ID})*\\)\\{let ${ID}=\\(await ${ID}(?:\\.${ID})*\\.getInstance\\(\\)\\.post\\(\`vscode://codex/\\$\\{`,
@@ -250,7 +257,7 @@ function findCodexRequestExportName(source) {
     }
     if (wrappers.length !== 1) continue;
     const exportNames = [...body.matchAll(new RegExp(
-      `(?<![\\w$.])${escape(requireParam)}\\.d\\(${escape(exportsParam)},\\{(?:[^{}]*?,)?(${ID}):\\(\\)=>${escape(wrappers[0][1])}(?=[,}])`,
+      `(?<![\\w$.])${escape(requireParam)}\\.d\\(${escape(exportsParam)},(?:\\{\\},)?\\{(?:[^{}]*?,)?(${ID}):(?:\\(\\)=>)?${escape(wrappers[0][1])}(?=[,}])`,
       "gu",
     ))];
     if (exportNames.length !== 1) continue;
